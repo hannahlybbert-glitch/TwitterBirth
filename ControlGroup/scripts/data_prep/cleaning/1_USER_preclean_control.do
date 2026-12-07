@@ -1,8 +1,9 @@
 * Author: Hannah Lybbert
 * Created: 08/11/2026
+* Updated: 12/07/2026
 * Purpose: Clean the data from the Control group API pull
 
-use "$control_user/test/user_info.dta", clear
+use "$control_user/user_info.dta", clear
 
 
 *=============================================================================
@@ -91,7 +92,7 @@ order author_id username description user_created_at date_seed_tweet date_birth_
 *=============================================================================
 * SECTION 8: Save Files
 *=============================================================================
-save "$control_cleaned/test/user_info_control_preclean.dta", replace
+save "$control_cleaned/user_info_control_preclean.dta", replace
 
 
 * TO do

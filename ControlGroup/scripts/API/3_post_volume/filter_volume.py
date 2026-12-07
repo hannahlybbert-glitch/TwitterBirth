@@ -1,5 +1,5 @@
 # Author: Hannah Lybbert
-# Updated: 2026-11-05
+# Updated: 2026-12-07
 # Purpose: Check merged post volume (window length, day coverage, daily counts), summarize
 #          weekly tweets, and trim authors at/above treatment's 95th pct weekly rate
 
@@ -13,7 +13,7 @@ TEST_MODE = False   # set False for full run
 
 WINDOW_MONTHS   = 18     # months before and after placebo birth
 WEEKS_IN_SAMPLE = 156    # weeks in the full 3-year window
-FILTER_CUTOFF   = 30.46  # treatment's 95th pct of avg weekly og/qt tweets; trim >= this
+FILTER_CUTOFF   = 30.46  # treatment's 95th pct of avg weekly og/qt tweets; trim > this (as in build_volume_dataset.do)
 
 _base_profiles = "ControlGroup/data/2_user_profiles"
 _base_volume   = "ControlGroup/data/3_post_volume"
@@ -22,12 +22,13 @@ if TEST_MODE:
     PROFILES_CSV = f"{_base_profiles}/profiles_filtered_test.csv"
     OUTPUT_DIR   = f"{_base_volume}/test_100"
     INPUT_PATH   = f"{OUTPUT_DIR}/post_volume.csv"
+    FILTERED_PATH = f"{OUTPUT_DIR}/post_volume_filtered.csv"
 else:
     PROFILES_CSV = f"{_base_profiles}/profiles_filtered.csv"
     OUTPUT_DIR   = _base_volume
     INPUT_PATH   = f"{OUTPUT_DIR}/post_volume.parquet"
+    FILTERED_PATH = f"{OUTPUT_DIR}/post_volume_filtered.parquet"
 
-FILTERED_CSV = f"{OUTPUT_DIR}/post_volume_filtered.csv"
 FILTERED_DTA = f"{OUTPUT_DIR}/post_volume_filtered.dta"
 
 PCTS = [0.25, 0.5, 0.75, 0.9, 0.95, 0.99]
@@ -126,14 +127,17 @@ def main():
     weekly = summarize_weekly(df)
 
     # --- Trim ---
-    keep_ids    = weekly[weekly < FILTER_CUTOFF].index
+    keep_ids    = weekly[weekly <= FILTER_CUTOFF].index
     filtered_df = df[df["author_id"].isin(keep_ids)].copy()
-    filtered_df.to_csv(FILTERED_CSV, index=False)
+    if TEST_MODE:
+        filtered_df.to_csv(FILTERED_PATH, index=False)
+    else:
+        filtered_df.to_parquet(FILTERED_PATH, index=False)
     filtered_df.to_stata(FILTERED_DTA, write_index=False)
 
-    print(f"\n--- Trim: og_qt_weekly_sample_tweets < {FILTER_CUTOFF} (treatment 95th pct) ---")
+    print(f"\n--- Trim: og_qt_weekly_sample_tweets <= {FILTER_CUTOFF} (treatment 95th pct) ---")
     print(f"Input authors: {len(weekly):,}  |  pass trim: {len(keep_ids):,}")
-    print(f"Saved to {FILTERED_CSV}")
+    print(f"Saved to {FILTERED_PATH}")
     print(f"Saved to {FILTERED_DTA}")
 
 

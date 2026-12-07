@@ -1,7 +1,8 @@
 # Author: Hannah Lybbert
 # Created: 2026-11-04
-# Updated: 2026-11-04
+# Updated: 2026-12-07
 # Purpose: Check that the get_post_volume.py parts cover every input author once, then combine them
+#          Unfinished part -> reads its post_volume_temp.csv and allows missing authors (rerun when complete)
 
 import json
 import os
@@ -28,17 +29,32 @@ else:
     FILE_NAME  = "post_volume.parquet"
 
 
+TEMP_NAME = "post_volume_temp.csv"   # get_post_volume.py's file for an unfinished part
+
+
 def read_volume(path):
-    return pd.read_csv(path) if TEST_MODE else pd.read_parquet(path)
+    return pd.read_csv(path) if path.endswith(".csv") else pd.read_parquet(path)
 
 
 def main():
-    # 1. Stop if any part has not finished
-    part_dirs = [f"{OUTPUT_DIR}/part_{part}" for part in range(N_PARTS)]
-    required  = [f"{d}/{name}" for d in part_dirs for name in ("progress.json", FILE_NAME)]
-    not_found = [path for path in required if not os.path.exists(path)]
+    # 1. Find each part's file: final file if finished, else its temp CSV
+    part_dirs  = [f"{OUTPUT_DIR}/part_{part}" for part in range(N_PARTS)]
+    data_paths = []
+    not_found  = []
+    partial    = False
+    for d in part_dirs:
+        if not os.path.exists(f"{d}/progress.json"):
+            not_found.append(f"{d}/progress.json")
+        if os.path.exists(f"{d}/{FILE_NAME}"):
+            data_paths.append(f"{d}/{FILE_NAME}")
+        elif os.path.exists(f"{d}/{TEMP_NAME}"):
+            print(f"PARTIAL: {d} not finished, using {TEMP_NAME}")
+            data_paths.append(f"{d}/{TEMP_NAME}")
+            partial = True
+        else:
+            not_found.append(f"{d}/{FILE_NAME}")
     if not_found:
-        sys.exit("Parts not finished, missing:\n  " + "\n  ".join(not_found))
+        sys.exit("Missing:\n  " + "\n  ".join(not_found))
 
     # 2. Check authors against the input list
     part_ids = []
@@ -55,11 +71,13 @@ def main():
     print(f"Input authors: {len(input_ids):,}")
     for part, ids in enumerate(part_ids):
         print(f"  Part {part} complete: {len(ids):,}")
-    if n_overlap or n_missing or n_extra:
+    if n_overlap or n_extra or (n_missing and not partial):
         sys.exit(f"Check failed: {n_overlap:,} in both parts, {n_missing:,} missing, {n_extra:,} not in input")
+    if n_missing:
+        print(f"PARTIAL: {n_missing:,} input authors not pulled yet -- rerun when the pull is complete")
 
     # 3. Combine and drop rows repeated by a resumed job
-    df = pd.concat([read_volume(f"{d}/{FILE_NAME}") for d in part_dirs], ignore_index=True)
+    df = pd.concat([read_volume(path) for path in data_paths], ignore_index=True)
     n_rows = len(df)
     df = df.drop_duplicates(subset=["author_id", "date"])
     print(f"Rows: {n_rows:,}  (dropped {n_rows - len(df):,} duplicates)")

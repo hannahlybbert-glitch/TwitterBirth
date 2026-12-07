@@ -1,7 +1,7 @@
 # Author: Hannah Lybbert
-# Updated: 2026-11-05
+# Updated: 2026-12-07
 # Purpose: Time series of average og/qt tweets per week across control authors in
-#          post_volume_filtered.csv (from filter_volume.py), in weeks relative to placebo birth
+#          post_volume_filtered.parquet (from filter_volume.py), in weeks relative to placebo birth
 
 import os
 
@@ -18,16 +18,20 @@ _base_figure   = "ControlGroup/output/volume/control_avg_weekly_tweets"
 
 if TEST_MODE:
     PROFILES_CSV = f"{_base_profiles}/profiles_filtered_test.csv"
-    FILTERED_CSV = f"{_base_volume}/test_100/post_volume_filtered.csv"
+    FILTERED_PATH = f"{_base_volume}/test_100/post_volume_filtered.csv"
     FIGURE_PATH  = f"{_base_figure}_test.png"
 else:
     PROFILES_CSV = f"{_base_profiles}/profiles_filtered.csv"
-    FILTERED_CSV = f"{_base_volume}/post_volume_filtered.csv"
+    FILTERED_PATH = f"{_base_volume}/post_volume_filtered.parquet"
     FIGURE_PATH  = f"{_base_figure}.png"
 
 
 def main():
-    df = pd.read_csv(FILTERED_CSV, dtype={"author_id": str})
+    if TEST_MODE:
+        df = pd.read_csv(FILTERED_PATH, dtype={"author_id": str})
+    else:
+        df = pd.read_parquet(FILTERED_PATH)
+        df["author_id"] = df["author_id"].astype(str)
     df["date"] = pd.to_datetime(df["date"])
 
     profiles = pd.read_csv(PROFILES_CSV, dtype=str, usecols=["author_id", "date_birth_placebo"])

@@ -1,6 +1,7 @@
 # Author: Hannah Lybbert
 # Created: 2026-11-11
-# Purpose: Quick look at a partial pull (part_0 post_volume_temp.csv): runs filter_volume.py's
+# Updated: 2026-12-07
+# Purpose: Quick look at a partial pull (finished part_0 post_volume.parquet): runs filter_volume.py's
 #          checks + trim in memory (nothing saved) and plots time_series.py's weekly average
 
 import os
@@ -17,7 +18,7 @@ from filter_volume import (FILTER_CUTOFF, check_window, check_coverage,
 os.chdir(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")))
 
 # --- Config ---
-INPUT_CSV   = "ControlGroup/data/3_post_volume/part_0/post_volume_temp.csv"
+INPUT_PATH  = "ControlGroup/data/3_post_volume/part_0/post_volume.parquet"
 FIGURE_PATH     = "ControlGroup/output/volume/control_time_series_TEMP.png"
 FIGURE_PATH_LOG = "ControlGroup/output/volume/control_time_series_log_TEMP.png"
 WEEK_MIN, WEEK_MAX = -78, 77   # weeks relative to placebo birth; week 78 is partial (~2 days)
@@ -25,10 +26,11 @@ WEEK_MIN, WEEK_MAX = -78, 77   # weeks relative to placebo birth; week 78 is par
 
 def main():
     # --- Load ---
-    df = pd.read_csv(INPUT_CSV, dtype={"author_id": str})
+    df = pd.read_parquet(INPUT_PATH)
+    df["author_id"] = df["author_id"].astype(str)   # stored as int64 in the part parquet
     for col in ("date", "begin_date", "end_date"):
         df[col] = pd.to_datetime(df[col])
-    print(f"Loaded {len(df):,} rows, {df['author_id'].nunique():,} authors from {INPUT_CSV}")
+    print(f"Loaded {len(df):,} rows, {df['author_id'].nunique():,} authors from {INPUT_PATH}")
 
     # Only authors pulled so far, so Check 1 doesn't count unpulled authors as "no rows"
     placebo = load_placebo_dates()
@@ -41,12 +43,12 @@ def main():
     weekly = summarize_weekly(df)
 
     # --- Trim (in memory only) ---
-    keep_ids = weekly[weekly < FILTER_CUTOFF].index
+    keep_ids = weekly[weekly <= FILTER_CUTOFF].index
     df = df[df["author_id"].isin(keep_ids)].copy()
-    print(f"\n--- Trim: og_qt_weekly_sample_tweets < {FILTER_CUTOFF} ---")
+    print(f"\n--- Trim: og_qt_weekly_sample_tweets <= {FILTER_CUTOFF} ---")
     print(f"Input authors: {len(weekly):,}  |  pass trim: {len(keep_ids):,}")
     print("Per-author average weekly tweets after trim:")
-    print(weekly[weekly < FILTER_CUTOFF].describe().round(2).to_string())
+    print(weekly[weekly <= FILTER_CUTOFF].describe().round(2).to_string())
 
     # --- Time series (same logic as time_series.py) ---
     placebo_day = placebo.dt.normalize().rename("placebo_day")

@@ -8,7 +8,10 @@
 * ----------------------------------------------------------------
 * Load data
 * ----------------------------------------------------------------
-use "$final/volume_control_treatment_sample.dta", clear
+* NOTE (12/07/2026): pipeline changed -- build_candidate_treatment_dataset.do now saves the pre-match file
+* ($cleaned/control_treatment_pre_match.dta). Load the matched file from build_control_treatment_dataset.do
+* ($final/volume_control_treatment_matched.dta) here instead.
+// use "$final/volume_control_treatment_sample.dta", clear
 
 * treatment is already restricted to full_3years == 1; control is not
 bysort treated: distinct author_id
